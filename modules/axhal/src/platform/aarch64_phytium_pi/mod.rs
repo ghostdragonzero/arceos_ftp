@@ -1,5 +1,6 @@
 pub mod mem;
 pub mod uart;
+pub mod spi;
 //pub mod test_uart;
 
 #[cfg(feature = "smp")]
@@ -62,6 +63,8 @@ pub fn platform_init() {
     super::aarch64_common::generic_timer::init_percpu();
     super::aarch64_common::pl011::init();
     
+    crate::platform::spi::init();
+    /* 
     crate::platform::uart::init();
     use crate::platform::uart::UART2;
     let mut uart = UART2.lock();
@@ -74,6 +77,7 @@ pub fn platform_init() {
         info!("sleep 1s");
         data = data.wrapping_add(1);
     }
+    */
 
 
 /* 
