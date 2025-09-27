@@ -1,6 +1,8 @@
 pub mod mem;
 pub mod uart;
 pub mod spi;
+pub mod clock;
+pub mod fcan_driver;
 //pub mod test_uart;
 
 #[cfg(feature = "smp")]
@@ -26,8 +28,8 @@ pub mod misc {
             crate::arch::halt();
         }
     }
-
-    //pub use super::test_uart::*;
+    pub use crate::platform::spi::*;
+    pub use crate::platform::fcan_driver::*;
 }
 
 unsafe extern "C" {
@@ -44,6 +46,8 @@ pub(crate) unsafe extern "C" fn rust_entry(cpu_id: usize, dtb: usize) {
     super::aarch64_common::pl011::init_early();
     super::aarch64_common::generic_timer::init_early();
     rust_main(cpu_id, dtb);
+
+
 }
 
 #[cfg(feature = "smp")]
@@ -62,8 +66,14 @@ pub fn platform_init() {
     super::aarch64_common::gic::init_primary();
     super::aarch64_common::generic_timer::init_percpu();
     super::aarch64_common::pl011::init();
-    
-    crate::platform::spi::init();
+     info!("use  bitrate init spi");
+    //crate::platform::spi::init(16,true);
+info!("use  bitrate send start spi");
+    clock::Clock::init_global();
+    info!("use  add test can");
+   // fcan_driver::fcan_example::can_communication_example();
+
+   // crate::platform::spi::spi_test();
     /* 
     crate::platform::uart::init();
     use crate::platform::uart::UART2;
@@ -115,14 +125,14 @@ fn cpu_hard_id_to_logic_id(hard_id: usize) -> usize {
         .position(|&x| x == hard_id)
         .unwrap()
 }
-
+/* 
 use crate::mem::phys_to_virt;
 pub fn wdt_init() {
     
     let base_addr = pa!(axconfig::devices::WDT0_PADDR); 
      info!("addr0   {:#x}", axconfig::devices::WDT0_PADDR);
      info!("addr1   {:#x}", axconfig::devices::WDT1_PADDR);
-    let base_addr = phys_to_virt(base_addr).as_mut_ptr();
+    let _base_addr = phys_to_virt(base_addr).as_mut_ptr();
     // 获取看门狗基地址
     #[cfg(feature = "irq")]
     {
@@ -167,3 +177,4 @@ pub fn handle_wdt_irq() {
     }
     */
 }
+    */

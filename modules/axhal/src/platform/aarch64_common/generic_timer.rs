@@ -51,6 +51,7 @@ pub fn set_oneshot_timer(deadline_ns: u64) {
 /// Early stage initialization: stores the timer frequency.
 pub(crate) fn init_early() {
     let freq = CNTFRQ_EL0.get();
+    info!("Timer frequency: {} Hz", freq);
     unsafe {
         CNTPCT_TO_NANOS_RATIO = Ratio::new(crate::time::NANOS_PER_SEC as u32, freq as u32);
         NANOS_TO_CNTPCT_RATIO = CNTPCT_TO_NANOS_RATIO.inverse();
@@ -77,6 +78,8 @@ pub(crate) fn init_early() {
 }
 
 pub(crate) fn init_percpu() {
+    let freq = CNTFRQ_EL0.get();
+    info!("Timer frequency: {} Hz", freq);
     #[cfg(feature = "irq")]
     {
         CNTP_CTL_EL0.write(CNTP_CTL_EL0::ENABLE::SET);

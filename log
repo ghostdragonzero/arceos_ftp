@@ -1,0 +1,82 @@
+[37maxconfig-gen[0m [90mconfigs/defconfig.toml configs/platforms/aarch64-qemu-virt.toml  -w smp=4 -w arch=aarch64 -w platform=aarch64-qemu-virt -o "/home/muyi/2025_ftp/arceos_ftp/.axconfig.toml" -c "/home/muyi/2025_ftp/arceos_ftp/.axconfig.toml"[0m
+    [92;1mBuilding[0m App: httpclient, Arch: aarch64, Platform: aarch64-qemu-virt, App type: rust
+[37mcargo -C examples/httpclient build[0m [90m-Z unstable-options --target aarch64-unknown-none-softfloat --target-dir /home/muyi/2025_ftp/arceos_ftp/target --release  --features "axstd/log-level-info axstd/smp"[0m
+[37mrust-objcopy --binary-architecture=aarch64[0m [90mexamples/httpclient/httpclient_aarch64-qemu-virt.elf --strip-all -O binary examples/httpclient/httpclient_aarch64-qemu-virt.bin[0m
+    [96;1mRunning[0m on qemu...
+[37mqemu-system-aarch64[0m [90m-m 128M -smp 4 -cpu cortex-a72 -machine virt -kernel examples/httpclient/httpclient_aarch64-qemu-virt.bin -nographic[0m
+
+       d8888                            .d88888b.   .d8888b.
+      d88888                           d88P" "Y88b d88P  Y88b
+     d88P888                           888     888 Y88b.
+    d88P 888 888d888  .d8888b  .d88b.  888     888  "Y888b.
+   d88P  888 888P"   d88P"    d8P  Y8b 888     888     "Y88b.
+  d88P   888 888     888      88888888 888     888       "888
+ d8888888888 888     Y88b.    Y8b.     Y88b. .d88P Y88b  d88P
+d88P     888 888      "Y8888P  "Y8888   "Y88888P"   "Y8888P"
+
+arch = aarch64
+platform = aarch64-qemu-virt
+target = aarch64-unknown-none-softfloat
+build_mode = release
+log_level = info
+smp = 4
+
+[37m[  0.003595 axruntime:130] [32mLogging is enabled.[m
+[m[37m[  0.005047 axruntime:131] [32mPrimary CPU 0 started, dtb = 0x44000000.[m
+[m[37m[  0.005608 axruntime:133] [32mFound physcial memory regions:[m
+[m[37m[  0.006042 axruntime:135] [32m  [PA:0x40200000, PA:0x40224000) .text (READ | EXECUTE | RESERVED)[m
+[m[37m[  0.006586 axruntime:135] [32m  [PA:0x40224000, PA:0x4022c000) .rodata (READ | RESERVED)[m
+[m[37m[  0.006807 axruntime:135] [32m  [PA:0x4022c000, PA:0x40230000) .data .tdata .tbss .percpu (READ | WRITE | RESERVED)[m
+[m[37m[  0.007016 axruntime:135] [32m  [PA:0x40230000, PA:0x40330000) boot stack (READ | WRITE | RESERVED)[m
+[m[37m[  0.007202 axruntime:135] [32m  [PA:0x40330000, PA:0x40336000) .bss (READ | WRITE | RESERVED)[m
+[m[37m[  0.007385 axruntime:135] [32m  [PA:0x40336000, PA:0x48000000) free memory (READ | WRITE | FREE)[m
+[m[37m[  0.007632 axruntime:135] [32m  [PA:0x9000000, PA:0x9001000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.007836 axruntime:135] [32m  [PA:0x9100000, PA:0x9101000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.008014 axruntime:135] [32m  [PA:0x9030000, PA:0x9031000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.008181 axruntime:135] [32m  [PA:0x8000000, PA:0x8020000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.008384 axruntime:135] [32m  [PA:0xa000000, PA:0xa004000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.008632 axruntime:135] [32m  [PA:0x10000000, PA:0x3eff0000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.008845 axruntime:135] [32m  [PA:0x4010000000, PA:0x4020000000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  0.009119 axruntime:210] [32mInitialize global memory allocator...[m
+[m[37m[  0.009338 axruntime:211] [32m  use TLSF allocator.[m
+[m[37m[  0.010631 axmm:71] [32mInitialize virtual memory management...[m
+[m[37m[  0.034411 axruntime:150] [32mInitialize platform devices...[m
+[m[37m[  0.034652 axhal::platform::aarch64_common::generic_timer:82] [32mTimer frequency: 62500000 Hz[m
+[m[37m[  0.035020 axhal::platform::aarch64_qemu_virt:70] [32minit GPIO Pin3[m
+[m[37m[  0.035224 axhal::platform::aarch64_qemu_virt:102] [32mset irq[m
+[m[37m[  0.035396 axdriver:152] [32mInitialize device drivers...[m
+[m[37m[  0.035572 axdriver:153] [32m  device model: static[m
+[m[37m[  0.040210 virtio_drivers::device::net::dev_raw:30] [32mnegotiated_features Features(MAC | STATUS | RING_INDIRECT_DESC | RING_EVENT_IDX)[m
+[m[37m[  0.043054 axdriver::bus::pci:104] [32mregistered a new Net device at 00:01.0: "virtio-net"[m
+[m[37m[  0.066544 axnet:42] [32mInitialize network subsystem...[m
+[m[37m[  0.066893 axnet:45] [32m  use NIC 0: "virtio-net"[m
+[m[37m[  0.069411 axnet::smoltcp_impl:332] [32mcreated net interface "eth0":[m
+[m[37m[  0.069668 axnet::smoltcp_impl:333] [32m  ether:    52-54-00-12-34-56[m
+[m[37m[  0.070093 axnet::smoltcp_impl:334] [32m  ip:       10.0.2.15/24[m
+[m[37m[  0.070476 axnet::smoltcp_impl:335] [32m  gateway:  10.0.2.2[m
+[m[37m[  0.070754 axhal::platform::aarch64_common::psci:115] [32mStarting CPU 1 ON ...[m
+[m[37m[  0.071462 axhal::platform::aarch64_common::psci:115] [32mStarting CPU 2 ON ...[m
+[m[37m[  0.071513 axruntime::mp:37] [32mSecondary CPU 1 started.[m
+[m[37m[  0.071932 axhal::platform::aarch64_common::psci:115] [32mStarting CPU 3 ON ...[m
+[m[37m[  0.072274 axhal::platform::aarch64_common::generic_timer:82] [32mTimer frequency: 62500000 Hz[m
+[m[37m[  0.072528 axruntime:188] [32mPrimary CPU 0 init OK.[m
+[m[37m[  0.072493 axruntime::mp:37] [32mSecondary CPU 3 started.[m
+[m[37m[  0.072837 axruntime::mp:47] [32mSecondary CPU 1 init OK.[m
+[m[37m[  0.073176 axhal::platform::aarch64_common::generic_timer:82] [32mTimer frequency: 62500000 Hz[m
+[m[37m[  0.071940 axruntime::mp:37] [32mSecondary CPU 2 started.[m
+[m[37m[  0.073663 axruntime::mp:47] [32mSecondary CPU 3 init OK.[m
+[m[37m[  0.073912 axhal::platform::aarch64_common::generic_timer:82] [32mTimer frequency: 62500000 Hz[m
+[m[37m[  0.074372 axruntime::mp:47] [32mSecondary CPU 2 init OK.[m
+[mHello, simple http client!
+dest: 65.108.151.63:80 (65.108.151.63:80)
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Alt-Svc: h3=":443"; ma=3600
+Cache-Control: no-cache, no-store, must-revalidate
+Date: Thu, 28 Aug 2025 13:20:51 GMT
+Content-Length: 14
+Content-Type: text/plain; charset=utf-8
+
+119.123.171.71
+[37m[  0.446710 0 axhal::platform::aarch64_common::psci:98] [32mShutting down...[m
+[m

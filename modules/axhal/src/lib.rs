@@ -47,6 +47,7 @@ pub mod cpu;
 pub mod mem;
 pub mod time;
 
+//pub use platform::test_uart;
 #[cfg(feature = "tls")]
 pub mod tls;
 
