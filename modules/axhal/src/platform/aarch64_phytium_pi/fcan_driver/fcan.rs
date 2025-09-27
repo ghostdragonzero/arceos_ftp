@@ -134,7 +134,7 @@ pub const FCAN_ARB_TSEG2_MIN: u32 = 1;
 pub const FCAN_ARB_TSEG2_MAX: u32 = 8;
 pub const FCAN_ARB_SJW_MAX: u32 = 4;
 pub const FCAN_ARB_BRP_MIN: u32 = 1;
-pub const FCAN_ARB_BRP_MAX: u32 = 512;
+pub const FCAN_ARB_BRP_MAX: u32 = 8192;
 pub const FCAN_ARB_BRP_INC: u32 = 1;
 
 pub const FCAN_DATA_TSEG1_MIN: u32 = 1;
@@ -143,7 +143,7 @@ pub const FCAN_DATA_TSEG2_MIN: u32 = 1;
 pub const FCAN_DATA_TSEG2_MAX: u32 = 8;
 pub const FCAN_DATA_SJW_MAX: u32 = 4;
 pub const FCAN_DATA_BRP_MIN: u32 = 1;
-pub const FCAN_DATA_BRP_MAX: u32 = 32;
+pub const FCAN_DATA_BRP_MAX: u32 = 8192;
 pub const FCAN_DATA_BRP_INC: u32 = 1;
 
 /// 仲裁段速率默认值
@@ -260,58 +260,13 @@ impl FCanCtrl {
         unsafe { &self.base.as_ref().0 }
     }
 
-    /// 按位打印寄存器值，方便调试
-    fn print_register_bits(&self, reg_name: &str, value: u32) {
-        info!("{}: {:#x} (0b{:032b})", reg_name, value, value);
-        info!("  Bit breakdown:");
-        for i in (0..32).rev() {
-            if (value >> i) & 1 == 1 {
-                let bit_desc = match reg_name {
-                    "CTRL" => match i {
-                        0 => "XFER(Transfer enable)",
-                        1 => "TXREQ(Transmit request)",  
-                        2 => "AIME(Acceptance ID mask enable)",
-                        7 => "RST(Soft reset)",
-                        8 => "RFEIDF(Frame recv interrupt when filtering)",
-                        9 => "IRFEDT(Frame recv interrupt when sending)",
-                        10 => "IOF(Send overload frame)",
-                        11 => "FDCRC(Stuff count, CRC mode)",
-                        _ => "Reserved",
-                    },
-                    "ARB_RATE_CTRL" => match i {
-                        0..=8 => "BRP(Bit rate prescaler)",
-                        16..=18 => "SJW(Synchronization jump width)",
-                        20..=23 => "TSEG1(Time segment 1)", 
-                        24..=26 => "TSEG2(Time segment 2)",
-                        _ => "Reserved",
-                    },
-                    "DAT_RATE_CTRL" => match i {
-                        0..=8 => "DBRP(Data bit rate prescaler)",
-                        16..=18 => "DSJW(Data sync jump width)",
-                        20..=23 => "DTSEG1(Data time segment 1)",
-                        24..=26 => "DTSEG2(Data time segment 2)", 
-                        _ => "Reserved",
-                    },
-                    "FIFO_CNT" => match i {
-                        0..=6 => "RFN(RX FIFO valid data number)",
-                        16..=22 => "TFN(TX FIFO valid data number)",
-                        _ => "Reserved",
-                    },
-                    _ => "Unknown",
-                };
-                info!("    Bit[{}]: 1 - {}", i, bit_desc);
-            }
-        }
-    }
-
     pub fn init(&mut self) -> Result<(), &'static str> {
         let regs = self.regs();
 
         // 清除控制寄存器，确保CAN控制器停止传输
         regs.ctrl.set(0);
         let reg_value = regs.ctrl.get();
-        info!("Initial ctrl value after clearing:");
-        self.print_register_bits("CTRL", reg_value);
+        info!("Initial ctrl value: {:#x}", reg_value);
         
         // 检查是否成功进入配置模式（传输使能位应该为0）
         if (reg_value & 1) != 0 {  // FCAN_CTRL_XFER_MASK = 0x1
@@ -321,9 +276,7 @@ impl FCanCtrl {
 
         // 重置CAN控制器
         regs.ctrl.modify(CTRL::RST::SET);  // FCAN_CTRL_RST_MASK
-        let reset_value = regs.ctrl.get();
-        info!("CAN controller reset initiated:");
-        self.print_register_bits("CTRL", reset_value);
+        info!("CAN controller reset initiated, ctrl: {:#x}", regs.ctrl.get());
 
         // 等待复位完成（RST位自动清除）
         //while (regs.ctrl.get() & (1 << 7)) != 0 {}
@@ -341,9 +294,7 @@ impl FCanCtrl {
         if enable {
             self.regs().ctrl.modify(CTRL::FDCRC::SET);
             self.regs().ctrl.modify(CTRL::IOF::SET);
-            let ctrl_value = self.regs().ctrl.get();
-            info!("CAN FD mode enabled:");
-            self.print_register_bits("CTRL", ctrl_value);
+            info!("CAN FD mode enabled, ctrl: {:#x}", self.regs().ctrl.get());
         } else {
             self.regs().ctrl.modify(CTRL::FDCRC::CLEAR);
         }
@@ -709,7 +660,6 @@ impl FCanCtrl {
         }
 
         self.regs().ctrl.modify(CTRL::TXREQ::SET);
-        info!("send_frame: TXREQ set, ctrl: {:#x}", self.regs().ctrl.get());
         info!("Sent CAN frame with ID: {:X}, DLC: {}, Flags: {}", frame.canid, frame.candlc, frame.flags);
         
         Ok(())

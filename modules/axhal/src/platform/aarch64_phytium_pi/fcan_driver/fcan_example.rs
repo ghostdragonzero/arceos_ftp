@@ -22,8 +22,8 @@ pub fn init() {
     }
     CAN0.lock().set_enable(false);
     info!("CAN0 disabled for configuration");
-    //CAN0.lock().set_canfd_enable(true);
-    //info!("CAN0 CAN FD enabled");
+    CAN0.lock().set_canfd_enable(true);
+    info!("CAN0 CAN FD enabled");
     CAN0.lock().set_can_mode(1); // 设置为正常模式
     info!("CAN0 set to normal mode");
 
@@ -50,7 +50,6 @@ pub fn init() {
         auto_calc: true,
         baudrate: 1_000_000,
         sample_point: 0,
-       
         prop_seg: 0,         // 不能为0，最小值为1
         phase_seg1: 0,       // 采样点70%: (1+1+5)/10=70%
         phase_seg2: 0,       // 剩余时间量子
