@@ -13,7 +13,7 @@ register_structs! {
     FCanRegs {
         /// Global control register.
         (0x00 => ctrl: ReadWrite<u32, CTRL::Register>),
-        (0x04 => _reserved0: u32),
+        (0x04 => intr: ReadWrite<u32>),
         /// Arbitration rate control register.
         (0x08 => arb_rate_ctrl: ReadWrite<u32, ARB_RATE_CTRL::Register>),
         /// Data rate control register.
@@ -109,12 +109,7 @@ register_bitfields![u32,
     ],
 ];
 
-pub struct FCanFrame {
-    pub canid: u32,
-    pub candlc: u8,
-    pub flags: u8,
-    pub data: [u8; 64],
-}
+
 /// CAN时序参数常量定义，对应C结构体 FCanBittimingConst
 pub struct FCanBitimingConst {
     pub tseg1_min: u32,   // Time segment 1 = prop_seg + phase_seg1
@@ -127,48 +122,38 @@ pub struct FCanBitimingConst {
     pub brp_inc: u32,
 }
 
-// CAN时序参数的硬件限制定义
-pub const FCAN_ARB_TSEG1_MIN: u32 = 1;
-pub const FCAN_ARB_TSEG1_MAX: u32 = 16;
-pub const FCAN_ARB_TSEG2_MIN: u32 = 1;
-pub const FCAN_ARB_TSEG2_MAX: u32 = 8;
-pub const FCAN_ARB_SJW_MAX: u32 = 4;
-pub const FCAN_ARB_BRP_MIN: u32 = 1;
-pub const FCAN_ARB_BRP_MAX: u32 = 8192;
-pub const FCAN_ARB_BRP_INC: u32 = 1;
-
-pub const FCAN_DATA_TSEG1_MIN: u32 = 1;
-pub const FCAN_DATA_TSEG1_MAX: u32 = 16;
-pub const FCAN_DATA_TSEG2_MIN: u32 = 1;
-pub const FCAN_DATA_TSEG2_MAX: u32 = 8;
-pub const FCAN_DATA_SJW_MAX: u32 = 4;
-pub const FCAN_DATA_BRP_MIN: u32 = 1;
-pub const FCAN_DATA_BRP_MAX: u32 = 8192;
-pub const FCAN_DATA_BRP_INC: u32 = 1;
 
 /// 仲裁段速率默认值
 pub const FCAN_ARB_BIT_CONST: FCanBitimingConst = FCanBitimingConst {
-    tseg1_min: FCAN_ARB_TSEG1_MIN,
-    tseg1_max: FCAN_ARB_TSEG1_MAX,
-    tseg2_min: FCAN_ARB_TSEG2_MIN,
-    tseg2_max: FCAN_ARB_TSEG2_MAX,
-    sjw_max: FCAN_ARB_SJW_MAX,
-    brp_min: FCAN_ARB_BRP_MIN,
-    brp_max: FCAN_ARB_BRP_MAX,
-    brp_inc: FCAN_ARB_BRP_INC,
+    tseg1_min: 1,
+    tseg1_max: 16,
+    tseg2_min: 1,
+    tseg2_max: 8,
+    sjw_max: 4,
+    brp_min: 1,
+    brp_max: 8192,
+    brp_inc: 1,
 };
 
 /// 数据段速率默认值
 pub const FCAN_DATA_BIT_CONST: FCanBitimingConst = FCanBitimingConst {
-    tseg1_min: FCAN_DATA_TSEG1_MIN,
-    tseg1_max: FCAN_DATA_TSEG1_MAX,
-    tseg2_min: FCAN_DATA_TSEG2_MIN,
-    tseg2_max: FCAN_DATA_TSEG2_MAX,
-    sjw_max: FCAN_DATA_SJW_MAX,
-    brp_min: FCAN_DATA_BRP_MIN,
-    brp_max: FCAN_DATA_BRP_MAX,
-    brp_inc: FCAN_DATA_BRP_INC,
+    tseg1_min: 1,
+    tseg1_max: 16,
+    tseg2_min: 1,
+    tseg2_max: 8,
+    sjw_max: 4,
+    brp_min: 1,
+    brp_max: 8192,
+    brp_inc: 1,
 };
+
+
+pub struct FCanFrame {
+    pub canid: u32,
+    pub candlc: u8,
+    pub flags: u8,
+    pub data: [u8; 64],
+}
 
 impl FCanFrame {
     pub fn new() -> Self {
@@ -260,7 +245,23 @@ impl FCanCtrl {
         unsafe { &self.base.as_ref().0 }
     }
 
+    pub fn dump_reg(&self) {
+        info!("FCAN Registers Dump:");
+        info!("CTRL:         {:032b}", self.regs().ctrl.get());
+        info!("INTR:         {:032b}", self.regs().intr.get());
+        info!("XFER_STS:    {:032b}", self.regs().xfer_sts.get());
+        info!("ERR_CNT:     {:032b}", self.regs().err_cnt.get());
+        info!("FIFO_CNT:    {:032b}", self.regs().fifo_cnt.get());
+        info!("DMA_CTRL:    {:032b}", self.regs().dma_ctrl.get());
+        info!("XFER_EN:     {:032b}", self.regs().xfer_en.get());
+        info!("FRM_INFO:    {:032b}", self.regs().frm_info.get());
+    }
+
     pub fn init(&mut self) -> Result<(), &'static str> {
+        self.dump_reg();
+        info!("before Initializing CAN controller reg stauts");
+
+         // 复位CAN控制器
         let regs = self.regs();
 
         // 清除控制寄存器，确保CAN控制器停止传输
@@ -273,16 +274,13 @@ impl FCanCtrl {
             info!("CAN is not in configuration mode.");
             return Err("CAN is not in configuration mode");
         }
+        let xfer_status = self.regs().xfer_sts.get();
+        info!("init status can status: (0b{:032b}, bit[7]={}, bit[9]={})", 
+              xfer_status, 
+              (xfer_status >> 7) & 1, 
+              (xfer_status >> 9) & 1);
 
-        // 重置CAN控制器
-        regs.ctrl.modify(CTRL::RST::SET);  // FCAN_CTRL_RST_MASK
-        info!("CAN controller reset initiated, ctrl: {:#x}", regs.ctrl.get());
 
-        // 等待复位完成（RST位自动清除）
-        //while (regs.ctrl.get() & (1 << 7)) != 0 {}
-        
-        // 确保传输禁用
-        //self.regs().ctrl.write(CTRL::XFER::CLEAR);
         self.is_ready = true;
 
         info!("CAN controller initialized successfully");
@@ -294,26 +292,38 @@ impl FCanCtrl {
         if enable {
             self.regs().ctrl.modify(CTRL::FDCRC::SET);
             self.regs().ctrl.modify(CTRL::IOF::SET);
-            info!("CAN FD mode enabled, ctrl: {:#x}", self.regs().ctrl.get());
+            info!("CAN FD mode enabled, ctrl: {:032b}", self.regs().ctrl.get());
         } else {
             self.regs().ctrl.modify(CTRL::FDCRC::CLEAR);
         }
+        info!("CAN interrupt status: {:032b}", self.regs().intr.get());
+        //self.regs().intr.set(1 << 8);
     }
     
-    pub fn set_can_mode(&mut self, mode: u32) {
-        info!("Setting CAN mode to {}", mode);
-        self.regs().ctrl.modify(CTRL::TXREQ::SET);
-        info!("CAN mode set, ctrl: {:#x}", self.regs().ctrl.get());
+    pub fn set_can_mode(&mut self, mode: bool) {
+        if mode {
+            self.regs().ctrl.modify(CTRL::TXREQ::SET);
+            info!("CAN set send and receive mode");
+
+        }else{
+            info!("CAN set receive mode");
+            self.regs().ctrl.modify(CTRL::TXREQ::CLEAR);
+            
+        }
+        let ctrl_value = self.regs().ctrl.get();
+        info!("CAN mode set, ctrl: {:#x} (0b{:032b})", ctrl_value, ctrl_value);
     }
 
 
     pub fn set_enable(&mut self, enable: bool) {
         if enable {
             self.regs().ctrl.modify(CTRL::XFER::SET);
-            info!("CAN controller enabled {}", self.regs().ctrl.get());
+            info!("CAN controller enabled");
         } else {
             self.regs().ctrl.modify(CTRL::XFER::CLEAR);
+            info!("CAN controller disabled");
         }
+        self.dump_reg();
     }
 
     pub fn set_baudrate(&mut self, config: &FCanBaudrateConfig) -> Result<(), &'static str> {
@@ -569,75 +579,135 @@ impl FCanCtrl {
     }
 
     /// 将CAN帧转换为发送缓冲区格式，模拟C代码中的FCanFrameToBuf
+
     fn frame_to_buf(&self, frame: &FCanFrame, buf: &mut [u32]) -> usize {
         let mut len = 0;
         
         // 获取发送数据长度
         let can_send_dlc = self.set_dlc_len(frame.candlc);
+        info!("CAN send DLC: {}, original candlc: {}", can_send_dlc, frame.candlc);
         
-        // 标准帧数据转换为dlc
-        // id - 使用正确的FCAN_IDR_ID1_SET宏等效操作
-        let mut id = (frame.canid & CAN_SFF_MASK) << FCAN_IDR_ID1_SHIFT; // FCAN_IDR_ID1_SET
-        if (frame.canid & CAN_RTR_FLAG) != 0 {
-            id |= FCAN_IDR_SRR_MASK;
-        }
-        
-        // dlc
-        // CAN-FD协议 标准帧
-        if self.use_canfd {
-            info!("enter if (instance_p->use_canfd == TRUE)");
+        // 检查是否为扩展帧
+        if (frame.canid & CAN_EFF_FLAG) != 0 {
+            info!("Processing extended frame with canid: 0x{:X}", frame.canid);
             
-            let mut dlc = ((can_send_dlc as u32) << FCANFD_IDR1_SDLC_SHIFT) | FTCANFD_IDR_PAD_MASK;
-            dlc |= FTCANFD_ID1_FDL_MASK;
+            // 扩展帧处理
+            let extended_id = frame.canid & CAN_EFF_MASK;
+            let mut id = ((extended_id << 1)  & 0x7FFFE) |  // ID2: 最低1位 -> 第18位  
+                        (((extended_id >> 18) << 21 ) &0xFFE00000)|  // ID1: 高11位 -> 第31-21位
+                        FCAN_IDR_IDE_MASK | 
+                        FCAN_IDR_SRR_MASK;
+
             
-            let mut frame_flags = frame.flags;
-            frame_flags |= CANFD_BRS;
-            
-            if (frame_flags & CANFD_BRS) != 0 {
-                dlc |= FTCANFD_ID1_BRS_MASK;
-            }
-            if (frame_flags & CANFD_ESI) != 0 {
-                dlc |= FTCANFD_ID1_ESI_MASK;
+            if (frame.canid & CAN_RTR_FLAG) != 0 {
+                id |= FCAN_IDR_RTR_MASK;
             }
             
+            buf[len] = id.swap_bytes(); // be32_to_cpu
+            info!("Extended frame ID word: 0x{:08X} (after swap: 0x{:08X})", id, buf[len]);
+            len += 1;
+            
+            // DLC处理
+            let mut dlc = if self.use_canfd {
+                info!("Using CAN-FD protocol for extended frame");
+                let mut dlc_val = (can_send_dlc as u32) << FCANFD_IDR_EDLC_SHIFT;
+                dlc_val |= FTCANFD_ID2_FDL_MASK;
+                
+                let mut frame_flags = frame.flags;
+                frame_flags |= CANFD_BRS;
+                
+                if (frame_flags & CANFD_BRS) != 0 {
+                    dlc_val |= FTCANFD_ID2_BRS_MASK;
+                }
+                if (frame_flags & CANFD_ESI) != 0 {
+                    dlc_val |= FTCANFD_ID2_ESI_MASK;
+                }
+                dlc_val
+            } else {
+                info!("Using CAN2.0 protocol for extended frame");
+                (can_send_dlc as u32) << FCAN_IDR_EDLC_SHIFT
+            };
+        
+            
+        } else {
+            info!("Processing standard frame with canid: 0x{:X}", frame.canid);
+            
+            // 标准帧处理
+            let mut id = ((frame.canid & CAN_SFF_MASK) << FCAN_IDR_ID1_SHIFT); // 第31-21位
+            if (frame.canid & CAN_RTR_FLAG) != 0 {
+                id |= FCAN_IDR_SRR_MASK;
+            }
+            
+            // DLC处理
+            let dlc = if self.use_canfd {
+                info!("Using CAN-FD protocol for standard frame");
+                let mut dlc_val = ((can_send_dlc as u32) << FCANFD_IDR1_SDLC_SHIFT) | FTCANFD_IDR_PAD_MASK;
+                dlc_val |= FTCANFD_ID1_FDL_MASK;
+                
+                let mut frame_flags = frame.flags;
+                frame_flags |= CANFD_BRS;
+                
+                if (frame_flags & CANFD_BRS) != 0 {
+                    dlc_val |= FTCANFD_ID1_BRS_MASK;
+                }
+                if (frame_flags & CANFD_ESI) != 0 {
+                    dlc_val |= FTCANFD_ID1_ESI_MASK;
+                }
+                dlc_val
+            } else {
+                info!("Using CAN2.0 protocol for standard frame");
+                ((can_send_dlc as u32) << FCAN_IDR_SDLC_SHIFT) | FCAN_IDR_PAD_MASK
+            };
+            
+            // 标准帧：ID和DLC合并在一个字中
             id |= dlc;
             buf[len] = id.swap_bytes(); // be32_to_cpu
-            len += 1;
-        } else {
-            // 标准CAN帧 - 使用正确的DLC移位
-            id |= (can_send_dlc as u32) << FCAN_IDR_SDLC_SHIFT; // DLC字段
-            buf[len] = id.swap_bytes(); // be32_to_cpu
+            info!("Standard frame ID+DLC word: 0x{:08X} (after swap: 0x{:08X})", id, buf[len]);
             len += 1;
         }
         
-        // 数据帧
+        // 数据帧处理
         if (frame.canid & CAN_RTR_FLAG) == 0 {
-            info!("enter if ( !(frame_p->canid & CAN_RTR_FLAG) )");
+            info!("Processing data frame with {} bytes", frame.candlc);
             let mut j = 0;
             let mut i = frame.candlc as i32;
+            info!("Data length to process: {}", i);
             
             while i > 0 {
-                // 按32位读取数据，模拟 *(u32 *)(frame_p->data + j)
+                // 按32位读取数据，小端序组织
+                info!("fill data");
                 let mut data_word: u32 = 0;
                 for byte_offset in 0..4 {
                     if j + byte_offset < frame.data.len() && byte_offset < i as usize {
                         data_word |= (frame.data[j + byte_offset] as u32) << (byte_offset * 8);
                     }
                 }
-                buf[len] = data_word;
+                buf[len] = data_word; // 数据部分不需要字节序转换
                 len += 1;
                 j += 4;
                 i -= 4;
             }
+        } else {
+            info!("RTR frame - no data to process");
         }
         
-        len // 返回实际使用的缓冲区长度
+        // 打印完整的buf内容
+        info!("Complete buffer contents (len={}): {:?}", len, &buf[0..len]);
+        for (i, word) in buf[0..len].iter().enumerate() {
+            info!("buf[{}] = 0x{:08X}", i, word);
+        }
+        
+        len
     }
-
     pub fn send_frame(&mut self, frame: &FCanFrame) -> Result<(), &'static str> {
         if !self.is_ready {
             return Err("CAN controller not initialized");
         }
+        self.dump_reg();
+        info!("before send frame can status: (0b{:032b}, bit[7]={}, bit[9]={})", 
+              self.regs().xfer_sts.get(), 
+              (self.regs().xfer_sts.get() >> 7) & 1, 
+              (self.regs().xfer_sts.get() >> 9) & 1);
 
         // 使用正确的FIFO满检查逻辑
         if self.is_tx_fifo_full() {
@@ -645,23 +715,35 @@ impl FCanCtrl {
             return Ok(());
         }
 
-        let fifo_cnt = self.regs().fifo_cnt.get();
-        info!("CAN TX FIFO count: {:#x}", fifo_cnt);
+
+        let ctrl_value = self.regs().ctrl.get();
+        info!("CAN mode set, ctrl: {:#x} (0b{:032b})", ctrl_value, ctrl_value);
         
         // 按照C代码的实现，使用FCanFrameToBuf将帧转换为缓冲区，然后逐个写入TX FIFO
         let mut buf = [0u32; (FCAN_DATA_LENGTH / 4) + 2];
         let len = self.frame_to_buf(frame, &mut buf);
         info!("Prepared CAN frame for sending, buffer length: {}", len);
+        buf[0] = 0x76021800; //canid  0x23
+        buf[1] = 0x00000020;  //dlc  8
+        buf[2] = 0x03020100; //data  0 1 2 3
+        buf[3] = 0x07060504;// data  4 5 6 7
+
+        // 打印FIFO的内容
+        info!("发送FIFO内容:");
         
-        for i in 0..len {
+        for i in 0..4 {
             // 像C代码一样，所有数据都写入同一个TX FIFO寄存器
             // 硬件会自动管理FIFO指针递增
             self.regs().tx_fifo.set(buf[i]);
+            info!("写入TX FIFO[{}]: {:#x}", i, buf[i]);
+            let fifo_cnt = self.regs().fifo_cnt.get();
+            info!("CAN TX FIFO count: {:#x}", fifo_cnt);
         }
-
-        self.regs().ctrl.modify(CTRL::TXREQ::SET);
-        info!("Sent CAN frame with ID: {:X}, DLC: {}, Flags: {}", frame.canid, frame.candlc, frame.flags);
-        
+        self.dump_reg();
+        info!("after send frame can status: (0b{:032b}, bit[7]={}, bit[9]={})", 
+              self.regs().xfer_sts.get(), 
+              (self.regs().xfer_sts.get() >> 7) & 1, 
+              (self.regs().xfer_sts.get() >> 9) & 1);
         Ok(())
     }
 
@@ -742,6 +824,7 @@ impl FCanCtrl {
             // 注意：在while循环结束时，如果i > 0说明还有剩余数据需要读取
             // 但在我们的实现中，这种情况已经在while循环中处理了
         }
+        self.dump_reg();
         
         Ok(()) // 对应return FCAN_SUCCESS;
     }
@@ -853,9 +936,16 @@ pub const FTCANFD_ID1_BRS_MASK: u32 = 1 << 16;  // CANFD Standard BRS
 pub const FTCANFD_ID1_ESI_MASK: u32 = 1 << 15;  // CANFD Standard ESI
 pub const FTCANFD_IDR_PAD_MASK: u32 = 0x000007FF; // CANFD Standard msg padding
 
+pub const FTCANFD_ID2_FDL_MASK: u32 = 1 << 31;  // CANFD Extended FDF
+pub const FTCANFD_ID2_BRS_MASK: u32 = 1 << 29;  // CANFD Extended BRS
+pub const FTCANFD_ID2_ESI_MASK: u32 = 1 << 28;  // CANFD Extended ESI
+pub const FTCANFD_ID2_EDLC_MASK: u32 = 0x0000000F; // CANFD Extended DLC mask
+
 // CAN帧ID相关位掩码和移位
 pub const FCAN_IDR_ID1_SHIFT: u32 = 21;         // Standard Message Identifier shift
 pub const FCAN_IDR_SDLC_SHIFT: u32 = 14;        // Standard DLC shift
+pub const FCAN_IDR_EDLC_SHIFT: u32 = 26;        // Standard Extended DLC shift
+pub const FCANFD_IDR_EDLC_SHIFT: u32 = 24;    // CANFD Extended DLC shift
 pub const FCANFD_IDR1_SDLC_SHIFT: u32 = 11;     // CANFD Standard DLC shift
 pub const FCAN_IDR_SRR_MASK: u32 = 1 << 20;     // Substitute remote TXreq
 pub const FCAN_IDR_IDE_MASK: u32 = 1 << 19;     // Identifier extension

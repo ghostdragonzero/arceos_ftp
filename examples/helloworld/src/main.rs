@@ -13,19 +13,21 @@ use axhal::misc::*;
 fn main() {
     println!("Hello, world!");
     //spi_init(16, true);
-    can_communication_example();
-    let send_time:u32 = 10;
-    let recive_time:u32 = 10;
+    init_can();
+    sleep(time::Duration::from_secs(2));
+    
+    let send_time:u32 = 2;
+    let recive_time:u32 = 2;
     loop {
-        
-        for i in 0..send_time {
-            println!("in send {}", i);
-            send_test_frame(0x123, false).unwrap();
+    
+        for i in 0..recive_time {
+            println!("in recive can0{}", i);
+            receive_frames().unwrap();
             sleep(time::Duration::from_secs(1));
         }
-        
-        for i in 0..recive_time {
-            receive_frames().unwrap();
+        for i in 0..send_time {
+            println!("in send can0{}", i);
+            send_test_frame(0x23, false).unwrap();
             sleep(time::Duration::from_secs(1));
         }
 

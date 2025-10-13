@@ -71,8 +71,6 @@ pub fn platform_init() {
 info!("use  bitrate send start spi");
     clock::Clock::init_global();
     info!("use  add test can");
-   // fcan_driver::fcan_example::can_communication_example();
-
    // crate::platform::spi::spi_test();
     /* 
     crate::platform::uart::init();
